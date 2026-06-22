@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>眾籌平台 Crowdfunding</title>
+  <script src="js/web3.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --surface2: #22263a;
+      --accent: #4f8aff;
+      --accent2: #7c5cfc;
+      --success: #2ecc71;
+      --danger: #e74c3c;
+      --warning: #f39c12;
+      --text: #e8eaf0;
+      --muted: #7a7f99;
+      --border: #2e3352;
+      --radius: 12px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      min-height: 100vh;
+      padding: 32px 16px 64px;
+    }
+
+    /* ── Header ── */
+    header {
+      text-align: center;
+      margin-bottom: 40px;
+    }
+    header .eyebrow {
+      font-size: 12px;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 10px;
+    }
+    header h1 {
+      font-size: clamp(28px, 5vw, 48px);
+      font-weight: 800;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      line-height: 1.15;
+    }
+    header p {
+      color: var(--muted);
+      margin-top: 10px;
+      font-size: 15px;
+    }
+
+    /* ── Layout ── */
+    .container { max-width: 780px; margin: 0 auto; }
+
+    /* ── Wallet Bar ── */
+    .wallet-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 20px;
+      margin-bottom: 24px;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .wallet-bar .label { color: var(--muted); font-size: 13px; }
+    .wallet-bar .addr {
+      font-size: 13px;
+      font-family: monospace;
+      color: var(--accent);
+      word-break: break-all;
+    }
+    #connectBtn {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 9px 20px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: opacity .2s;
+    }
+    #connectBtn:hover { opacity: .85; }
+
+    /* ── Progress Card ── */
+    .progress-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 28px 24px;
+      margin-bottom: 24px;
+    }
+    .progress-card h2 {
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      color: var(--muted);
+      margin-bottom: 18px;
+    }
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 16px;
+      margin-bottom: 22px;
+    }
+    .stat {
+      background: var(--surface2);
+      border-radius: 8px;
+      padding: 14px 16px;
+    }
+    .stat .s-label { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+    .stat .s-value { font-size: 22px; font-weight: 700; color: var(--text); }
+    .stat .s-unit  { font-size: 12px; color: var(--muted); margin-left: 4px; }
+
+    /* progress bar */
+    .bar-wrap {
+      background: var(--surface2);
+      border-radius: 99px;
+      height: 10px;
+      overflow: hidden;
+      margin-bottom: 8px;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 99px;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      width: 0%;
+      transition: width .6s ease;
+    }
+    .bar-legend {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    /* status badge */
+    .badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 99px;
+      font-size: 12px;
+      font-weight: 600;
+      margin-top: 14px;
+    }
+    .badge.ongoing  { background: rgba(79,138,255,.15); color: var(--accent); }
+    .badge.success  { background: rgba(46,204,113,.15); color: var(--success); }
+    .badge.failed   { background: rgba(231,76,60,.15);  color: var(--danger); }
+    .badge.early-win{ background: rgba(124,92,252,.15); color: var(--accent2); }
+
+    /* ── Action Cards ── */
+    .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px; }
+    @media(max-width: 520px){ .actions { grid-template-columns: 1fr; } }
+
+    .action-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px 20px;
+    }
+    .action-card h3 {
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+    .action-card p {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 16px;
+      line-height: 1.5;
+    }
+
+    /* inputs */
+    .input-row { display: flex; gap: 8px; }
+    .input-row input {
+      flex: 1;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+      transition: border-color .2s;
+    }
+    .input-row input:focus { border-color: var(--accent); }
+    .input-row input::placeholder { color: var(--muted); }
+
+    /* buttons */
+    .btn {
+      border: none;
+      border-radius: 8px;
+      padding: 10px 18px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity .2s, transform .1s;
+      white-space: nowrap;
+    }
+    .btn:active { transform: scale(.97); }
+    .btn:hover  { opacity: .88; }
+    .btn:disabled { opacity: .4; cursor: not-allowed; }
+    .btn-primary  { background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #fff; }
+    .btn-success  { background: var(--success); color: #fff; }
+    .btn-danger   { background: var(--danger);  color: #fff; }
+    .btn-ghost {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text);
+      width: 100%;
+      margin-top: 8px;
+    }
+
+    /* ── Log ── */
+    .log-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px 20px 16px;
+    }
+    .log-card h2 {
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      color: var(--muted);
+      margin-bottom: 14px;
+    }
+    #logList { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+    #logList li {
+      background: var(--surface2);
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 13px;
+      font-family: monospace;
+      color: var(--text);
+      word-break: break-all;
+      line-height: 1.5;
+    }
+    #logList li.ok   { border-left: 3px solid var(--success); }
+    #logList li.err  { border-left: 3px solid var(--danger);  }
+    #logList li.info { border-left: 3px solid var(--accent);  }
+
+    /* ── Setup hint ── */
+    .setup-hint {
+      background: rgba(79,138,255,.08);
+      border: 1px dashed var(--accent);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      margin-bottom: 24px;
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.8;
+    }
+    .setup-hint code {
+      background: var(--surface2);
+      border-radius: 4px;
+      padding: 2px 6px;
+      color: var(--accent2);
+      font-family: monospace;
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <!-- Header -->
+  <header>
+    <div class="eyebrow">Blockchain DApp</div>
+    <h1>眾籌平台<br>Crowdfunding</h1>
+    <p>透明、去中心化的募資合約</p>
+  </header>
+
+  <!-- Setup Hint -->
+  <div class="setup-hint">
+    ⚙️ 使用前請先將合約部署到私鏈，再將下方 <code>CONTRACT_ABI</code> 與 <code>CONTRACT_ADDRESS</code> 貼入此頁面的 JavaScript 區塊。
+  </div>
+
+  <!-- Wallet Bar -->
+  <div class="wallet-bar">
+    <div>
+      <div class="label">連線帳號</div>
+      <div class="addr" id="walletAddr">尚未連線</div>
+    </div>
+    <button id="connectBtn">連線 MetaMask</button>
+  </div>
+
+  <!-- Progress Card -->
+  <div class="progress-card">
+    <h2>募資進度</h2>
+    <div class="stats-row">
+      <div class="stat">
+        <div class="s-label">已籌金額</div>
+        <div class="s-value" id="statRaised">—<span class="s-unit">ETH</span></div>
+      </div>
+      <div class="stat">
+        <div class="s-label">目標金額</div>
+        <div class="s-value" id="statGoal">—<span class="s-unit">ETH</span></div>
+      </div>
+      <div class="stat">
+        <div class="s-label">合約餘額</div>
+        <div class="s-value" id="statBalance">—<span class="s-unit">ETH</span></div>
+      </div>
+      <div class="stat">
+        <div class="s-label">剩餘時間</div>
+        <div class="s-value" id="statTime">—</div>
+      </div>
+    </div>
+    <div class="bar-wrap">
+      <div class="bar-fill" id="progressBar"></div>
+    </div>
+    <div class="bar-legend">
+      <span id="pctLabel">0%</span>
+      <span id="goalLabel">目標 — ETH</span>
+    </div>
+    <span class="badge ongoing" id="statusBadge">讀取中…</span>
+    <button class="btn btn-ghost" id="refreshBtn">↻ 重新整理</button>
+  </div>
+
+  <!-- Action Cards -->
+  <div class="actions">
+    <!-- Donate -->
+    <div class="action-card">
+      <h3>💰 捐款 Donate</h3>
+      <p>輸入 ETH 金額支持此專案，募資期間隨時可捐。</p>
+      <div class="input-row">
+        <input type="number" id="donateAmt" placeholder="ETH 金額" min="0" step="0.01" />
+        <button class="btn btn-primary" id="donateBtn">捐款</button>
+      </div>
+    </div>
+
+    <!-- Withdraw -->
+    <div class="action-card">
+      <h3>🏦 提款 Withdraw</h3>
+      <p>僅限發起人操作。達標後即可將資金提領到錢包。</p>
+      <button class="btn btn-success" id="withdrawBtn" style="width:100%">提領資金</button>
+    </div>
+
+    <!-- Refund -->
+    <div class="action-card">
+      <h3>↩ 退款 Refund</h3>
+      <p>募資截止且未達標時，捐款人可退回自己的捐款。</p>
+      <button class="btn btn-danger" id="refundBtn" style="width:100%">申請退款</button>
+    </div>
+
+    <!-- My contribution -->
+    <div class="action-card">
+      <h3>🔍 我的捐款</h3>
+      <p>查詢目前帳號在此合約中的捐款金額。</p>
+      <button class="btn btn-ghost" id="checkBtn" style="margin-top:0">查詢</button>
+      <div id="myContrib" style="margin-top:12px;font-size:14px;color:var(--accent)"></div>
+    </div>
+  </div>
+
+  <!-- Log -->
+  <div class="log-card">
+    <h2>交易紀錄 Log</h2>
+    <ul id="logList">
+      <li class="info">等待操作…</li>
+    </ul>
+  </div>
+
+</div>
+
+<script>
+// ════════════════════════════════════════════
+//  將 ABI 與合約地址貼在這裡 ★
+// ════════════════════════════════════════════
+const CONTRACT_ABI = 
+  [
+  {
+    "inputs": [],
+    "name": "donate",
+    "outputs": [],
+    "stateMutability": "payable",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "refund",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "_goalInEther",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "_durationInSeconds",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "nonpayable",
+    "type": "constructor"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": false,
+        "internalType": "address",
+        "name": "donor",
+        "type": "address"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "amount",
+        "type": "uint256"
+      }
+    ],
+    "name": "Donated",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": false,
+        "internalType": "address",
+        "name": "donor",
+        "type": "address"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "amount",
+        "type": "uint256"
+      }
+    ],
+    "name": "Refunded",
+    "type": "event"
+  },
+  {
+    "inputs": [],
+    "name": "withdraw",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": false,
+        "internalType": "address",
+        "name": "owner",
+        "type": "address"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "amount",
+        "type": "uint256"
+      }
+    ],
+    "name": "Withdrawn",
+    "type": "event"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "address",
+        "name": "",
+        "type": "address"
+      }
+    ],
+    "name": "contributions",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "deadline",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "getBalance",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "goal",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "isDeadlinePassed",
+    "outputs": [
+      {
+        "internalType": "bool",
+        "name": "",
+        "type": "bool"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "isGoalReached",
+    "outputs": [
+      {
+        "internalType": "bool",
+        "name": "",
+        "type": "bool"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "owner",
+    "outputs": [
+      {
+        "internalType": "address",
+        "name": "",
+        "type": "address"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "timeLeft",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "totalRaised",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "withdrawn",
+    "outputs": [
+      {
+        "internalType": "bool",
+        "name": "",
+        "type": "bool"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  }
+];
+  
+    
+// 貼上部署後的合約地址
+const CONTRACT_ADDRESS = '0x46A008a83cc1e413647c01c247320028cabf1E62'; 
+
+// ════════════════════════════════════════════
+//  全域變數
+// ════════════════════════════════════════════
+let web3, contract, userAccount;
+let serverTimeLeft = null;   // 上次從鏈上讀到的剩餘秒數
+let lastFetchTime  = null;   // 讀取當下的本地時間 (ms)
+
+// ════════════════════════════════════════════
+//  工具：Log
+// ════════════════════════════════════════════
+function log(msg, type = 'info') {
+  const li = document.createElement('li');
+  li.className = type;
+  li.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+  const list = document.getElementById('logList');
+  list.insertBefore(li, list.firstChild);
+  // 只保留最新 10 筆
+  while (list.children.length > 10) list.removeChild(list.lastChild);
+}
+
+function toEther(wei) {
+  return parseFloat(web3.utils.fromWei(String(wei), 'ether')).toFixed(4);
+}
+
+function formatTime(sec) {
+  sec = parseInt(sec);
+  if (sec <= 0) return '已截止';
+  const d = Math.floor(sec / 86400);
+  const h = Math.floor((sec % 86400) / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = sec % 60;
+  if (d > 0) return `${d}天 ${h}時`;
+  if (h > 0) return `${h}時 ${m}分`;
+  return `${m}分 ${s}秒`;
+}
+
+// ════════════════════════════════════════════
+//  連線 MetaMask
+// ════════════════════════════════════════════
+document.getElementById('connectBtn').addEventListener('click', async () => {
+  let tries = 0;
+  while (!window.ethereum && tries < 30) {
+    await new Promise(r => setTimeout(r, 100));
+    tries++;
+  }
+  
+  if (!window.ethereum) {
+    alert('請先安裝 MetaMask！');
+    return;
+  }
+  try {
+    web3 = new Web3(window.ethereum);
+    await window.ethereum.enable();
+    const accounts = await web3.eth.getAccounts();
+    userAccount = accounts[0];
+    document.getElementById('walletAddr').textContent = userAccount;
+    document.getElementById('connectBtn').textContent = '已連線';
+    contract = new web3.eth.Contract(CONTRACT_ABI, CONTRACT_ADDRESS);
+    log(`已連線帳號：${userAccount}`, 'ok');
+    await refreshStatus();
+  } catch (err) {
+    log(`連線失敗：${err.message}`, 'err');
+  }
+});
+
+// ════════════════════════════════════════════
+//  重新整理狀態
+// ════════════════════════════════════════════
+async function refreshStatus() {
+  if (!contract) { log('請先連線 MetaMask', 'err'); return; }
+  try {
+    const [raised, goal, balance, deadline, goalReached, deadlinePassed] = await Promise.all([
+      contract.methods.totalRaised().call(),
+      contract.methods.goal().call(),
+      contract.methods.getBalance().call(),
+      contract.methods.deadline().call(),   // 改成讀絕對截止時間戳
+      contract.methods.isGoalReached().call(),
+      contract.methods.isDeadlinePassed().call(),
+    ]);
+
+    const raisedEth  = toEther(raised);
+    const goalEth    = toEther(goal);
+    const balanceEth = toEther(balance);
+    const pct = goal > 0 ? Math.min((raised / goal) * 100, 100).toFixed(1) : 0;
+
+    document.getElementById('statRaised').innerHTML  = `${raisedEth}<span class="s-unit">ETH</span>`;
+    document.getElementById('statGoal').innerHTML    = `${goalEth}<span class="s-unit">ETH</span>`;
+    document.getElementById('statBalance').innerHTML = `${balanceEth}<span class="s-unit">ETH</span>`;
+    // 把截止時間戳（秒）存到全域，前端用本地時鐘自己倒數
+    serverTimeLeft = parseInt(deadline);   // 這裡存的是 deadline timestamp（秒）
+    lastFetchTime  = null;                 // 不再使用
+    const secLeft = Math.max(0, serverTimeLeft - Math.floor(Date.now() / 1000));
+    document.getElementById('statTime').textContent  = formatTime(secLeft);
+    document.getElementById('progressBar').style.width = `${pct}%`;
+    document.getElementById('pctLabel').textContent  = `${pct}%`;
+    document.getElementById('goalLabel').textContent = `目標 ${goalEth} ETH`;
+
+    const badge = document.getElementById('statusBadge');
+    if (goalReached && !deadlinePassed) {
+      badge.textContent = '🎉 已達標（提前達標，可立即提款）';
+      badge.className = 'badge early-win';
+    } else if (goalReached && deadlinePassed) {
+      badge.textContent = '✅ 募資成功';
+      badge.className = 'badge success';
+    } else if (!goalReached && deadlinePassed) {
+      badge.textContent = '❌ 募資失敗（可申請退款）';
+      badge.className = 'badge failed';
+    } else {
+      badge.textContent = '🚀 募資進行中';
+      badge.className = 'badge ongoing';
+    }
+
+    log('狀態已更新', 'info');
+  } catch (err) {
+    log(`讀取失敗：${err.message}`, 'err');
+  }
+}
+
+document.getElementById('refreshBtn').addEventListener('click', refreshStatus);
+
+// ════════════════════════════════════════════
+//  捐款
+// ════════════════════════════════════════════
+document.getElementById('donateBtn').addEventListener('click', async () => {
+  if (!contract || !userAccount) { log('請先連線 MetaMask', 'err'); return; }
+  const amt = document.getElementById('donateAmt').value;
+  if (!amt || parseFloat(amt) <= 0) { log('請輸入有效的捐款金額', 'err'); return; }
+  try {
+    log(`送出捐款 ${amt} ETH…`, 'info');
+    const weiAmt = web3.utils.toWei(amt, 'ether');
+    await contract.methods.donate().send({ from: userAccount, value: weiAmt });
+    log(`捐款成功！${amt} ETH`, 'ok');
+    document.getElementById('donateAmt').value = '';
+    await refreshStatus();
+  } catch (err) {
+    log(`捐款失敗：${err.message}`, 'err');
+  }
+});
+
+// ════════════════════════════════════════════
+//  提款（owner）
+// ════════════════════════════════════════════
+document.getElementById('withdrawBtn').addEventListener('click', async () => {
+  if (!contract || !userAccount) { log('請先連線 MetaMask', 'err'); return; }
+  try {
+    log('送出提款請求…', 'info');
+    await contract.methods.withdraw().send({ from: userAccount });
+    log('提款成功！資金已轉至 owner 錢包', 'ok');
+    await refreshStatus();
+  } catch (err) {
+    log(`提款失敗：${err.message}`, 'err');
+  }
+});
+
+// ════════════════════════════════════════════
+//  退款
+// ════════════════════════════════════════════
+document.getElementById('refundBtn').addEventListener('click', async () => {
+  if (!contract || !userAccount) { log('請先連線 MetaMask', 'err'); return; }
+  try {
+    log('送出退款請求…', 'info');
+    await contract.methods.refund().send({ from: userAccount });
+    log('退款成功！', 'ok');
+    await refreshStatus();
+  } catch (err) {
+    log(`退款失敗：${err.message}`, 'err');
+  }
+});
+
+// ════════════════════════════════════════════
+//  查詢我的捐款
+// ════════════════════════════════════════════
+document.getElementById('checkBtn').addEventListener('click', async () => {
+  if (!contract || !userAccount) { log('請先連線 MetaMask', 'err'); return; }
+  try {
+    const amount = await contract.methods.contributions(userAccount).call();
+    const eth = toEther(amount);
+    document.getElementById('myContrib').textContent = `我的捐款：${eth} ETH`;
+    log(`查詢成功：本帳號捐款 ${eth} ETH`, 'ok');
+  } catch (err) {
+    log(`查詢失敗：${err.message}`, 'err');
+  }
+});
+
+// 每秒用本地時鐘計算剩餘時間（serverTimeLeft 存的是 deadline 的 unix timestamp 秒數）
+setInterval(() => {
+  if (serverTimeLeft !== null) {
+    const secLeft = Math.max(0, serverTimeLeft - Math.floor(Date.now() / 1000));
+    document.getElementById('statTime').textContent = formatTime(secLeft);
+  }
+}, 1000);
+
+// 每 15 秒才真正向鏈上查詢一次（更新其他數據）
+setInterval(() => {
+  if (contract) refreshStatus();
+}, 15000);
+
+
+</script>
+</body>
+</html>
